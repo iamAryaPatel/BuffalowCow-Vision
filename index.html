@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cow vs Buffalo - Live Detection (TF.js)</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 24px; background:#0b1020; color:#f7fafc; }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    h1 { margin: 0 0 8px; font-size: 28px; }
+    p { margin: 8px 0 16px; color: #cbd5e0; }
+    .card { background:#0f172a; border-radius:16px; padding:20px; box-shadow: 0 10px 30px rgba(0,0,0,.3); }
+    #videoWrap { position: relative; display: inline-block; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 24px rgba(2,6,23,0.6); }
+    #webcam-container canvas { display:block; }
+    .badge {
+      position:absolute; left:12px; top:12px; background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(6px);
+      padding: 8px 12px; border-radius: 999px; font-weight:600; font-size:14px;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .controls { margin-top: 14px; display:flex; gap:12px; flex-wrap:wrap; }
+    button {
+      appearance:none; border:0; padding:10px 14px; border-radius:999px; font-weight:600; cursor:pointer;
+      background:#1f2937; color:#e5e7eb; transition:.15s transform, .15s background;
+      border:1px solid rgba(255,255,255,.12);
+    }
+    button:hover { transform: translateY(-1px); background:#374151; }
+    .labels { margin-top: 12px; display:grid; gap:6px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .label-row { background:#0f172a; border:1px solid rgba(255,255,255,.08); padding:10px 12px; border-radius:12px; display:flex; justify-content:space-between; }
+    .footer { margin-top:16px; font-size:12px; color:#94a3b8;}
+    a { color:#93c5fd; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>🐄 Cow vs 🐃 Buffalo — Live Detection</h1>
+    <p>Runs directly in your browser using TensorFlow.js and your laptop webcam. Nothing is uploaded.</p>
+    <div class="card">
+      <div id="videoWrap">
+        <div class="badge" id="predictionBadge">Click “Start Camera”</div>
+        <div id="webcam-container"></div>
+      </div>
+      <div class="controls">
+        <button id="startBtn">Start Camera</button>
+        <button id="flipBtn" disabled>Flip Camera</button>
+        <button id="stopBtn" disabled>Stop</button>
+      </div>
+      <div class="labels" id="label-container"></div>
+      <div class="footer">If the webcam doesn’t start, make sure you allow camera permissions. Works best on <code>http://localhost</code> or a secure (https) origin.</div>
+    </div>
+  </div>
+
+  <!-- TF.js + Teachable Machine -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.4/dist/teachablemachine-image.min.js"></script>
+  <script>
+    const MODEL_URL = "/static/model/";
+    let model, webcam, labelContainer, maxPredictions, isRunning = false;
+
+    async function loadModel() {
+      const modelURL = MODEL_URL + "model.json";
+      const metadataURL = MODEL_URL + "metadata.json";
+      model = await tmImage.load(modelURL, metadataURL);
+      maxPredictions = model.getTotalClasses();
+      labelContainer = document.getElementById("label-container");
+      labelContainer.innerHTML = "";
+      for (let i = 0; i < maxPredictions; i++) {
+        const row = document.createElement("div");
+        row.className = "label-row";
+        row.innerHTML = `<span class="name"></span><span class="score"></span>`;
+        labelContainer.appendChild(row);
+      }
+    }
+
+    async function initCamera(facingMode = "user") {
+      if (!model) await loadModel();
+
+      const flip = (facingMode === "user"); // flips front cam for selfie view
+      if (!webcam) webcam = new tmImage.Webcam(640, 480, flip); // width, height, flip
+      await webcam.setup({ facingMode });
+      await webcam.play();
+      isRunning = true;
+      window.requestAnimationFrame(loop);
+
+      const container = document.getElementById("webcam-container");
+      container.innerHTML = "";
+      container.appendChild(webcam.canvas);
+      document.getElementById("predictionBadge").textContent = "Starting...";
+      document.getElementById("flipBtn").disabled = false;
+      document.getElementById("stopBtn").disabled = false;
+    }
+
+    async function loop() {
+      if (!isRunning) return;
+      webcam.update(); // update canvas frame
+      await predict();
+      window.requestAnimationFrame(loop);
+    }
+
+    async function predict() {
+      const prediction = await model.predict(webcam.canvas);
+      prediction.sort((a, b) => b.probability - a.probability);
+
+      const top = prediction[0];
+      const badge = document.getElementById("predictionBadge");
+      badge.textContent = `${top.className} — ${(top.probability * 100).toFixed(1)}%`;
+
+      // Update rows
+      for (let i = 0; i < prediction.length; i++) {
+        const row = labelContainer.children[i];
+        row.querySelector(".name").textContent = prediction[i].className;
+        row.querySelector(".score").textContent = (prediction[i].probability * 100).toFixed(1) + "%";
+      }
+    }
+
+    async function stopCamera() {
+      isRunning = false;
+      if (webcam) {
+        await webcam.stop();
+      }
+      document.getElementById("predictionBadge").textContent = "Camera stopped";
+      document.getElementById("flipBtn").disabled = true;
+      document.getElementById("stopBtn").disabled = true;
+    }
+
+    document.getElementById("startBtn").addEventListener("click", () => initCamera("user"));
+    document.getElementById("flipBtn").addEventListener("click", async () => {
+      // Toggle between user (front) and environment (rear) if available
+      const track = webcam?.stream?.getVideoTracks?.()[0];
+      const cur = track?.getSettings?.().facingMode || "user";
+      await stopCamera();
+      await initCamera(cur === "user" ? "environment" : "user");
+    });
+    document.getElementById("stopBtn").addEventListener("click", stopCamera);
+  </script>
+</body>
+</html>
