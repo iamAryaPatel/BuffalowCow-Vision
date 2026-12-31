@@ -1,137 +1,438 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Cow vs Buffalo - Live Detection (TF.js)</title>
-  <style>
-    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 24px; background:#0b1020; color:#f7fafc; }
-    .wrap { max-width: 980px; margin: 0 auto; }
-    h1 { margin: 0 0 8px; font-size: 28px; }
-    p { margin: 8px 0 16px; color: #cbd5e0; }
-    .card { background:#0f172a; border-radius:16px; padding:20px; box-shadow: 0 10px 30px rgba(0,0,0,.3); }
-    #videoWrap { position: relative; display: inline-block; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 24px rgba(2,6,23,0.6); }
-    #webcam-container canvas { display:block; }
-    .badge {
-      position:absolute; left:12px; top:12px; background: rgba(15, 23, 42, 0.65);
-      backdrop-filter: blur(6px);
-      padding: 8px 12px; border-radius: 999px; font-weight:600; font-size:14px;
-      border: 1px solid rgba(255,255,255,0.12);
-    }
-    .controls { margin-top: 14px; display:flex; gap:12px; flex-wrap:wrap; }
-    button {
-      appearance:none; border:0; padding:10px 14px; border-radius:999px; font-weight:600; cursor:pointer;
-      background:#1f2937; color:#e5e7eb; transition:.15s transform, .15s background;
-      border:1px solid rgba(255,255,255,.12);
-    }
-    button:hover { transform: translateY(-1px); background:#374151; }
-    .labels { margin-top: 12px; display:grid; gap:6px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-    .label-row { background:#0f172a; border:1px solid rgba(255,255,255,.08); padding:10px 12px; border-radius:12px; display:flex; justify-content:space-between; }
-    .footer { margin-top:16px; font-size:12px; color:#94a3b8;}
-    a { color:#93c5fd; }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BuffaloCow Vision</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #202a20;
+    --muted: #4e5d50;
+    --paper: #f7f5ec;
+    --line: #d9dfd2;
+    --green: #28513d;
+    font-family: system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--paper);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; }
+  a { color: inherit; }
+  h1, h2, h3, p, figure { margin: 0; }
+  h1, h2 { font-family: Georgia, 'Times New Roman', serif; font-weight: 500; }
+  h1 { font-size: clamp(3rem, 6.5vw, 6rem); line-height: 1.02; letter-spacing: -.055em; }
+  h2 { font-size: clamp(2.1rem, 4vw, 3.6rem); line-height: 1.1; letter-spacing: -.035em; }
+  p { line-height: 1.65; }
+  :focus-visible { outline: 3px solid #8a5d29; outline-offset: 4px; }
+  .wrap { width: min(100% - 3rem, 1160px); margin-inline: auto; }
+  .site-header { border-bottom: 1px solid var(--line); }
+  .header-inner, .site-nav { display: flex; align-items: center; gap: clamp(.85rem, 2.6vw, 2rem); flex-wrap: wrap; }
+  .header-inner { justify-content: space-between; min-height: 76px; padding-block: .9rem; }
+  .brand { font-size: 1.12rem; font-weight: 750; text-decoration: none; }
+  .brand::before { content: ''; display: inline-block; width: .65rem; height: .65rem; margin-right: .55rem; background: var(--green); border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
+  .site-nav a { font-size: .95rem; text-decoration-thickness: 1px; text-underline-offset: .25em; }
+  select { background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: .5rem; padding: .45rem; font: inherit; }
+  .hero { display: grid; grid-template-columns: 1fr 1.14fr; gap: clamp(1.5rem, 5vw, 5rem); align-items: center; padding-block: clamp(3rem, 8vw, 7rem); }
+  .hero-copy { animation: enter .65s ease-out both; }
+  .hero-copy p { color: var(--muted); font-size: clamp(1rem, 1.6vw, 1.2rem); max-width: 36ch; margin-block: 1.4rem 1.8rem; }
+  .hero-photo { border-radius: 1.2rem; overflow: hidden; background: #dae3d2; box-shadow: 0 1.4rem 3rem #2333261c; animation: enter .75s .1s ease-out both; }
+  .hero-photo img { width: 100%; height: auto; display: block; aspect-ratio: 1.16; object-fit: cover; }
+  .button, button, input::file-selector-button {
+    display: inline-block; border: 1px solid var(--line); border-radius: .65rem;
+    background: #fff; color: var(--ink); padding: .7rem 1rem; font: inherit;
+    font-weight: 650; text-decoration: none; cursor: pointer;
+    transition: background .2s, transform .2s, box-shadow .2s;
+  }
+  .button.primary, #startBtn { background: var(--green); border-color: var(--green); color: #fff; }
+  .button:hover, button:enabled:hover, input:enabled::file-selector-button:hover { transform: translateY(-2px); box-shadow: 0 .35rem .9rem #23332625; }
+  .button.primary:hover, #startBtn:enabled:hover { background: #376950; }
+  button:disabled { opacity: .55; cursor: default; }
+  section[id] { scroll-margin-top: 1.5rem; }
+  .detector { background: #e9eee3; padding-block: clamp(2.5rem, 6vw, 5rem); }
+  .detector-inner { display: grid; grid-template-columns: .85fr 1.15fr; gap: clamp(1.5rem, 5vw, 5rem); align-items: start; }
+  .section-copy p { margin-top: 1rem; color: var(--muted); max-width: 44ch; }
+  .card, .use-card { background: #fff; border: 1px solid var(--line); border-radius: 1rem; padding: clamp(1rem, 3vw, 1.75rem); }
+  .card { box-shadow: 0 .6rem 2rem #2333260d; min-width: 0; }
+  #status { font-weight: 700; margin-bottom: .85rem; }
+  #preview { display: block; max-width: 100%; max-height: 65vh; object-fit: contain; border-radius: .75rem; animation: enter .3s ease-out both; }
+  #preview[hidden] { display: none; }
+  .controls { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: .85rem; }
+  .upload { display: grid; justify-items: start; gap: .4rem; margin-top: 1rem; font-weight: 650; }
+  .upload input { width: 100%; min-width: 0; font: inherit; }
+  input::file-selector-button { margin-right: .55rem; }
+  .labels { display: grid; gap: .45rem; margin-top: .85rem; }
+  .label-row { background: #f4f6f1; border-radius: .5rem; padding: .55rem .75rem; display: flex; justify-content: space-between; }
+  .help { margin-top: .75rem; color: var(--muted); font-size: .85rem; }
+  .uses { padding-block: clamp(3rem, 7vw, 6rem); }
+  .use-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+  .use-card { transition: transform .25s, box-shadow .25s; }
+  .use-card:hover { transform: translateY(-4px); box-shadow: 0 .7rem 1.6rem #23332612; }
+  .use-card h3 { font-size: 1.15rem; margin-bottom: .55rem; }
+  .use-card p { color: var(--muted); }
+  .site-footer { border-top: 1px solid var(--line); padding-block: 1.3rem; color: var(--muted); font-size: .9rem; }
+  @keyframes enter { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+  @media (max-width: 760px) {
+    .hero, .detector-inner, .use-grid { grid-template-columns: 1fr; }
+    .hero-photo img { aspect-ratio: 1.48; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
 </head>
-<body>
-  <div class="wrap">
-    <h1>🐄 Cow vs 🐃 Buffalo — Live Detection</h1>
-    <p>Runs directly in your browser using TensorFlow.js and your laptop webcam. Nothing is uploaded.</p>
-    <div class="card">
-      <div id="videoWrap">
-        <div class="badge" id="predictionBadge">Click “Start Camera”</div>
-        <div id="webcam-container"></div>
-      </div>
-      <div class="controls">
-        <button id="startBtn">Start Camera</button>
-        <button id="flipBtn" disabled>Flip Camera</button>
-        <button id="stopBtn" disabled>Stop</button>
-      </div>
-      <div class="labels" id="label-container"></div>
-      <div class="footer">If the webcam doesn’t start, make sure you allow camera permissions. Works best on <code>http://localhost</code> or a secure (https) origin.</div>
+<body id="top">
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top">BuffaloCow Vision</a>
+      <nav class="site-nav">
+        <a href="#detector" data-text="classifier">Classifier</a>
+        <a href="#uses" data-text="uses">Use cases</a>
+        <label>
+          <span data-text="language">Language</span>
+          <select id="language">
+            <option value="en" lang="en">English</option>
+            <option value="hi" lang="hi">हिन्दी</option>
+            <option value="gu" lang="gu">ગુજરાતી</option>
+          </select>
+        </label>
+      </nav>
     </div>
-  </div>
+  </header>
 
-  <!-- TF.js + Teachable Machine -->
+  <main>
+    <section class="wrap hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h1 id="hero-title" data-text="heroTitle">Cow or buffalo?</h1>
+        <p data-text="heroIntro">Point your camera at an animal or choose a photo. BuffaloCow Vision estimates whether it shows a cow or a water buffalo.</p>
+        <a href="#detector" class="button primary" data-text="tryClassifier">Try the classifier</a>
+      </div>
+      <figure class="hero-photo">
+        <img src="./static/pasture.jpg" width="1440" height="960" alt="A cow and a water buffalo standing in a green pasture" data-alt="pastureAlt">
+      </figure>
+    </section>
+
+    <section id="detector" class="detector" aria-labelledby="classifier-title">
+      <div class="wrap detector-inner">
+        <div class="section-copy">
+          <h2 id="classifier-title" data-text="classifier">Classifier</h2>
+          <p data-text="classifierIntro">For a clearer result, aim for one animal in good light. Compare the two confidence scores and check the result against what you see.</p>
+          <p data-text="privacy">Your photos and video stay in your browser.</p>
+        </div>
+        <div class="card">
+          <p id="status" role="status"></p>
+          <canvas id="preview" hidden></canvas>
+          <div class="controls">
+            <button id="startBtn" data-text="start">Start Camera</button>
+            <button id="flipBtn" data-text="flip" disabled>Flip Camera</button>
+            <button id="stopBtn" data-text="stop" disabled>Stop</button>
+          </div>
+          <label class="upload"><span data-text="upload">Choose an image</span><input id="imageInput" type="file" accept="image/*"></label>
+          <div class="labels" id="label-container"></div>
+          <p class="help" data-text="help">Camera access requires permission and localhost or HTTPS.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="uses" class="wrap uses" aria-labelledby="uses-title">
+      <h2 id="uses-title" data-text="uses">Use cases</h2>
+      <div class="use-grid">
+        <article class="use-card">
+          <h3 data-text="farmTitle">Farm photo sorting</h3>
+          <p data-text="farmCopy">Check individual photos as you sort cattle and buffalo images for farm records.</p>
+        </article>
+        <article class="use-card">
+          <h3 data-text="classTitle">Classroom demonstrations</h3>
+          <p data-text="classCopy">Compare predictions across photos to see how lighting, angle, and framing affect confidence.</p>
+        </article>
+        <article class="use-card">
+          <h3 data-text="fieldTitle">Field observations</h3>
+          <p data-text="fieldCopy">Try a quick identification from a phone photo and verify it against the animal’s visible features.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer"><div class="wrap" data-text="modelNote">The model compares two classes. Use it with photos of cows and water buffaloes.</div></footer>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.4/dist/teachablemachine-image.min.js"></script>
   <script>
-    const MODEL_URL = "/static/model/";
-    let model, webcam, labelContainer, maxPredictions, isRunning = false;
+    const messages = {
+      en: {
+        start: 'Start Camera', flip: 'Flip Camera', stop: 'Stop', upload: 'Choose an image', language: 'Language',
+        help: 'Camera access requires permission and localhost or HTTPS.',
+        ready: 'Start the camera or choose an image.', loading: 'Loading…', stopped: 'Camera stopped.',
+        cameraError: 'Could not start the camera. Check permissions and camera availability.',
+        flipError: 'Could not switch cameras.', imageError: 'Could not open this image.',
+        modelError: 'Could not load the model. Check your connection and try again.',
+        predictionError: 'Could not classify the image.', result: 'Prediction',
+        cows: 'Cow', buffalo: 'Buffalo'
+      },
+      hi: {
+        start: 'कैमरा चालू करें', flip: 'कैमरा बदलें', stop: 'बंद करें', upload: 'तस्वीर चुनें', language: 'भाषा',
+        help: 'कैमरे के लिए अनुमति और localhost या HTTPS ज़रूरी है।',
+        ready: 'कैमरा चालू करें या तस्वीर चुनें।', loading: 'लोड हो रहा है…', stopped: 'कैमरा बंद है।',
+        cameraError: 'कैमरा चालू नहीं हुआ। अनुमति और कैमरे की उपलब्धता जाँचें।',
+        flipError: 'कैमरा बदला नहीं जा सका।', imageError: 'यह तस्वीर नहीं खुल सकी।',
+        modelError: 'मॉडल लोड नहीं हुआ। कनेक्शन जाँचें और फिर कोशिश करें।',
+        predictionError: 'तस्वीर की पहचान नहीं हो सकी।', result: 'पहचान',
+        cows: 'गाय', buffalo: 'भैंस'
+      },
+      gu: {
+        start: 'કૅમેરા ચાલુ કરો', flip: 'કૅમેરા બદલો', stop: 'બંધ કરો', upload: 'ફોટો પસંદ કરો', language: 'ભાષા',
+        help: 'કૅમેરા માટે પરવાનગી અને localhost અથવા HTTPS જરૂરી છે.',
+        ready: 'કૅમેરા ચાલુ કરો અથવા ફોટો પસંદ કરો.', loading: 'લોડ થઈ રહ્યું છે…', stopped: 'કૅમેરો બંધ છે.',
+        cameraError: 'કૅમેરો ચાલુ થઈ શક્યો નથી. પરવાનગી અને કૅમેરાની ઉપલબ્ધતા તપાસો.',
+        flipError: 'કૅમેરો બદલી શકાયો નથી.', imageError: 'આ ફોટો ખોલી શકાયો નથી.',
+        modelError: 'મોડેલ લોડ થઈ શક્યું નથી. કનેક્શન તપાસીને ફરી પ્રયાસ કરો.',
+        predictionError: 'ફોટાની ઓળખ થઈ શકી નથી.', result: 'ઓળખ',
+        cows: 'ગાય', buffalo: 'ભેંસ'
+      }
+    };
+
+    const landingText = {
+      hi: {
+        classifier: 'पहचान उपकरण', uses: 'उपयोग', heroTitle: 'गाय या भैंस?',
+        heroIntro: 'जानवर की ओर कैमरा करें या एक तस्वीर चुनें। BuffaloCow Vision अनुमान लगाता है कि तस्वीर में गाय है या भैंस।',
+        tryClassifier: 'पहचान करके देखें', pastureAlt: 'हरे चरागाह में खड़ी एक गाय और एक भैंस',
+        classifierIntro: 'बेहतर नतीजे के लिए अच्छी रोशनी में एक जानवर की तस्वीर लें। दोनों स्कोर की तुलना करें और नतीजे को देखकर जाँचें।',
+        privacy: 'आपकी तस्वीरें और वीडियो आपके ब्राउज़र में ही रहते हैं।',
+        farmTitle: 'फ़ार्म की तस्वीरें छाँटना', farmCopy: 'फ़ार्म के रिकॉर्ड के लिए गाय और भैंस की तस्वीरें अलग करते समय उन्हें एक-एक करके जाँचें।',
+        classTitle: 'कक्षा में प्रदर्शन', classCopy: 'अलग-अलग तस्वीरों के नतीजों की तुलना करके देखें कि रोशनी, कोण और फ़्रेम का स्कोर पर क्या असर पड़ता है।',
+        fieldTitle: 'मैदानी अवलोकन', fieldCopy: 'फ़ोन की तस्वीर से पहचान का अनुमान लें और जानवर की दिखाई देने वाली विशेषताओं से इसकी पुष्टि करें।',
+        modelNote: 'मॉडल दो श्रेणियों की तुलना करता है। इसे गाय और भैंस की तस्वीरों के साथ इस्तेमाल करें।'
+      },
+      gu: {
+        classifier: 'ઓળખ સાધન', uses: 'ઉપયોગો', heroTitle: 'ગાય કે ભેંસ?',
+        heroIntro: 'કૅમેરો પ્રાણી તરફ કરો અથવા ફોટો પસંદ કરો. BuffaloCow Vision ફોટામાં ગાય છે કે ભેંસ તેનો અંદાજ આપે છે.',
+        tryClassifier: 'ઓળખ અજમાવો', pastureAlt: 'લીલા ચરાગાહમાં ઊભેલી ગાય અને ભેંસ',
+        classifierIntro: 'વધુ સ્પષ્ટ પરિણામ માટે સારા પ્રકાશમાં એક જ પ્રાણીનો ફોટો લો. બંને સ્કોર સરખાવો અને પરિણામને તમે જે જુઓ છો તેની સાથે ચકાસો.',
+        privacy: 'તમારા ફોટા અને વિડિયો તમારા બ્રાઉઝરમાં જ રહે છે.',
+        farmTitle: 'ખેતરના ફોટા ગોઠવવા', farmCopy: 'ખેતરના રેકોર્ડ માટે ગાય અને ભેંસના ફોટા ગોઠવતી વખતે એક પછી એક ફોટો ચકાસો.',
+        classTitle: 'વર્ગખંડમાં નિદર્શન', classCopy: 'પ્રકાશ, ખૂણો અને ફ્રેમથી સ્કોરમાં શું ફેર પડે છે તે જોવા જુદા જુદા ફોટાનાં પરિણામો સરખાવો.',
+        fieldTitle: 'ક્ષેત્ર અવલોકન', fieldCopy: 'ફોનના ફોટાથી ઓળખનો અંદાજ લો અને પ્રાણીનાં દેખાતાં લક્ષણોથી તેને ચકાસો.',
+        modelNote: 'મોડેલ બે શ્રેણીની સરખામણી કરે છે. તેનો ઉપયોગ ગાય અને ભેંસના ફોટા સાથે કરો.'
+      }
+    };
+    const textNodes = Array.from(document.querySelectorAll('[data-text]'), element => ({
+      element, key: element.dataset.text, fallback: element.textContent
+    }));
+    const altNodes = Array.from(document.querySelectorAll('[data-alt]'), element => ({
+      element, key: element.dataset.alt, fallback: element.alt
+    }));
+
+    const startButton = document.getElementById('startBtn');
+    const flipButton = document.getElementById('flipBtn');
+    const stopButton = document.getElementById('stopBtn');
+    const imageInput = document.getElementById('imageInput');
+    const language = document.getElementById('language');
+    const status = document.getElementById('status');
+    const labels = document.getElementById('label-container');
+    const preview = document.getElementById('preview');
+    const context = preview.getContext('2d');
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+
+    let model;
+    let stream;
+    let facing = 'user';
+    let busy = false;
+    let frameRequest;
+    let cameraSession = 0;
+    let statusKey = 'ready';
+    let predictions = [];
+
+    function render() {
+      const strings = messages[language.value];
+      const format = new Intl.NumberFormat(language.value, { style: 'percent', maximumFractionDigits: 1 });
+      const statusText = statusKey === 'result'
+        ? strings.result + ' — ' + (strings[predictions[0].className] ?? predictions[0].className)
+        : strings[statusKey];
+      if (status.textContent !== statusText) status.textContent = statusText;
+      const rows = predictions.map(({ className, probability }) => {
+        const row = document.createElement('div');
+        row.className = 'label-row';
+        const name = document.createElement('span');
+        name.textContent = strings[className] ?? className;
+        const score = document.createElement('span');
+        score.textContent = format.format(probability);
+        row.append(name, score);
+        return row;
+      });
+      labels.replaceChildren(...rows);
+    }
+
+    function setStatus(key) {
+      statusKey = key;
+      predictions = [];
+      render();
+    }
+
+    function showPredictions(results) {
+      predictions = results.sort((a, b) => b.probability - a.probability);
+      statusKey = 'result';
+      render();
+    }
+
+    function updateControls() {
+      startButton.disabled = busy || Boolean(stream);
+      flipButton.disabled = busy || !stream;
+      stopButton.disabled = busy || !stream;
+      imageInput.disabled = busy;
+    }
 
     async function loadModel() {
-      const modelURL = MODEL_URL + "model.json";
-      const metadataURL = MODEL_URL + "metadata.json";
-      model = await tmImage.load(modelURL, metadataURL);
-      maxPredictions = model.getTotalClasses();
-      labelContainer = document.getElementById("label-container");
-      labelContainer.innerHTML = "";
-      for (let i = 0; i < maxPredictions; i++) {
-        const row = document.createElement("div");
-        row.className = "label-row";
-        row.innerHTML = `<span class="name"></span><span class="score"></span>`;
-        labelContainer.appendChild(row);
+      try {
+        model ??= await tmImage.load('./model.json', './metadata.json');
+        return true;
+      } catch {
+        setStatus('modelError');
+        return false;
       }
     }
 
-    async function initCamera(facingMode = "user") {
-      if (!model) await loadModel();
-
-      const flip = (facingMode === "user"); // flips front cam for selfie view
-      if (!webcam) webcam = new tmImage.Webcam(640, 480, flip); // width, height, flip
-      await webcam.setup({ facingMode });
-      await webcam.play();
-      isRunning = true;
-      window.requestAnimationFrame(loop);
-
-      const container = document.getElementById("webcam-container");
-      container.innerHTML = "";
-      container.appendChild(webcam.canvas);
-      document.getElementById("predictionBadge").textContent = "Starting...";
-      document.getElementById("flipBtn").disabled = false;
-      document.getElementById("stopBtn").disabled = false;
+    function releaseCamera() {
+      cameraSession++;
+      cancelAnimationFrame(frameRequest);
+      stream?.getTracks().forEach(track => track.stop());
+      stream = undefined;
+      video.srcObject = null;
+      preview.hidden = true;
     }
 
-    async function loop() {
-      if (!isRunning) return;
-      webcam.update(); // update canvas frame
-      await predict();
-      window.requestAnimationFrame(loop);
+    function drawPreview(source, width, height, mirror = false) {
+      const scale = Math.min(1, 640 / Math.max(width, height));
+      const drawWidth = Math.max(1, Math.round(width * scale));
+      const drawHeight = Math.max(1, Math.round(height * scale));
+      if (preview.width !== drawWidth) preview.width = drawWidth;
+      if (preview.height !== drawHeight) preview.height = drawHeight;
+      context.setTransform(mirror ? -1 : 1, 0, 0, 1, mirror ? drawWidth : 0, 0);
+      context.drawImage(source, 0, 0, drawWidth, drawHeight);
+      preview.hidden = false;
     }
 
-    async function predict() {
-      const prediction = await model.predict(webcam.canvas);
-      prediction.sort((a, b) => b.probability - a.probability);
-
-      const top = prediction[0];
-      const badge = document.getElementById("predictionBadge");
-      badge.textContent = `${top.className} — ${(top.probability * 100).toFixed(1)}%`;
-
-      // Update rows
-      for (let i = 0; i < prediction.length; i++) {
-        const row = labelContainer.children[i];
-        row.querySelector(".name").textContent = prediction[i].className;
-        row.querySelector(".score").textContent = (prediction[i].probability * 100).toFixed(1) + "%";
+    async function predictFrame(session) {
+      if (cameraSession !== session) return;
+      try {
+        if (video.readyState >= 2) {
+          drawPreview(video, video.videoWidth, video.videoHeight, facing === 'user');
+          const results = await model.predict(preview);
+          if (cameraSession !== session) return;
+          showPredictions(results);
+        }
+        frameRequest = requestAnimationFrame(() => predictFrame(session));
+      } catch {
+        if (cameraSession !== session) return;
+        releaseCamera();
+        setStatus('predictionError');
+        updateControls();
       }
     }
 
-    async function stopCamera() {
-      isRunning = false;
-      if (webcam) {
-        await webcam.stop();
-      }
-      document.getElementById("predictionBadge").textContent = "Camera stopped";
-      document.getElementById("flipBtn").disabled = true;
-      document.getElementById("stopBtn").disabled = true;
+    async function openCamera(requestedFacing, exact) {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: exact ? { exact: requestedFacing } : { ideal: requestedFacing } }
+      });
+      video.srcObject = stream;
+      await video.play();
+      const track = stream.getVideoTracks()[0];
+      facing = track.getSettings().facingMode ?? requestedFacing;
+      const session = cameraSession;
+      track.addEventListener('ended', () => {
+        if (cameraSession !== session) return;
+        releaseCamera();
+        setStatus('stopped');
+        updateControls();
+      });
+      frameRequest = requestAnimationFrame(() => predictFrame(session));
     }
 
-    document.getElementById("startBtn").addEventListener("click", () => initCamera("user"));
-    document.getElementById("flipBtn").addEventListener("click", async () => {
-      // Toggle between user (front) and environment (rear) if available
-      const track = webcam?.stream?.getVideoTracks?.()[0];
-      const cur = track?.getSettings?.().facingMode || "user";
-      await stopCamera();
-      await initCamera(cur === "user" ? "environment" : "user");
+    async function startCamera(requestedFacing, flipping = false) {
+      const previousFacing = facing;
+      busy = true;
+      releaseCamera();
+      updateControls();
+      setStatus('loading');
+      try {
+        if (!await loadModel()) return;
+        await openCamera(requestedFacing, flipping);
+      } catch {
+        releaseCamera();
+        if (flipping) {
+          try {
+            await openCamera(previousFacing, false);
+          } catch {
+            releaseCamera();
+          }
+        }
+        setStatus(flipping ? 'flipError' : 'cameraError');
+      } finally {
+        busy = false;
+        updateControls();
+      }
+    }
+
+    startButton.addEventListener('click', () => startCamera('user'));
+    flipButton.addEventListener('click', () => startCamera(facing === 'user' ? 'environment' : 'user', true));
+    stopButton.addEventListener('click', () => {
+      releaseCamera();
+      setStatus('stopped');
+      updateControls();
     });
-    document.getElementById("stopBtn").addEventListener("click", stopCamera);
+
+    imageInput.addEventListener('change', async () => {
+      const file = imageInput.files[0];
+      if (!file) return;
+      imageInput.value = '';
+      busy = true;
+      releaseCamera();
+      updateControls();
+      setStatus('loading');
+      const image = new Image();
+      const imageURL = URL.createObjectURL(file);
+      try {
+        if (!await loadModel()) return;
+        image.src = imageURL;
+        try {
+          await image.decode();
+        } catch {
+          setStatus('imageError');
+          return;
+        }
+        drawPreview(image, image.naturalWidth, image.naturalHeight);
+        showPredictions(await model.predict(preview));
+      } catch {
+        setStatus('predictionError');
+      } finally {
+        URL.revokeObjectURL(imageURL);
+        busy = false;
+        updateControls();
+      }
+    });
+
+    function applyLanguage() {
+      document.documentElement.lang = language.value;
+      const strings = { ...messages[language.value], ...landingText[language.value] };
+      textNodes.forEach(({ element, key, fallback }) => {
+        element.textContent = strings[key] ?? fallback;
+      });
+      altNodes.forEach(({ element, key, fallback }) => {
+        element.alt = strings[key] ?? fallback;
+      });
+      render();
+    }
+
+    language.addEventListener('change', applyLanguage);
+    window.addEventListener('pagehide', () => {
+      if (!stream) return;
+      releaseCamera();
+      setStatus('stopped');
+      updateControls();
+    });
+    applyLanguage();
   </script>
 </body>
 </html>

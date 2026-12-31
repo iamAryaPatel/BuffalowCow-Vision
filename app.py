@@ -1,13 +1,23 @@
-from flask import Flask, render_template
+from pathlib import Path
+
+from flask import Flask, send_from_directory
 
 app = Flask(__name__)
+PROJECT_DIR = Path(__file__).resolve().parent
+MODEL_FILES = {"model.json", "metadata.json", "weights.bin"}
 
-@app.route("/")
+
+@app.get("/")
 def index():
-    # Renders a page that uses TensorFlow.js in the browser to run the Teachable Machine model.
-    # The webcam stays on the client; nothing is uploaded.
-    return render_template("index.html")
+    return send_from_directory(PROJECT_DIR, "index.html")
+
+
+@app.get("/<filename>")
+def model_asset(filename):
+    if filename not in MODEL_FILES:
+        return "", 404
+    return send_from_directory(PROJECT_DIR, filename)
+
 
 if __name__ == "__main__":
-    # Run on localhost:5000
-    app.run(host="127.0.0.1", port=5000, debug=True)
+    app.run(host="127.0.0.1", port=5000)
